@@ -1,8 +1,5 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
-
-const API_URL =
-  import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+import api from "./api";
 
 function ToDoList() {
 
@@ -19,14 +16,13 @@ function ToDoList() {
 
   // Get all tasks from FastAPI
   async function fetchTasks() {
-    try {
-      const response = await axios.get(`${API_URL}/tasks`);
-      setTasks(response.data);
-    } catch (error) {
-      console.error("Error fetching tasks:", error);
-    }
+  try {
+    const response = await api.get("/tasks");
+    setTasks(response.data);
+  } catch (error) {
+    console.error("Error fetching tasks:", error);
   }
-
+}
   // Handle input changes
   function handleInputChange(event) {
     setNewTask(event.target.value);
@@ -34,29 +30,29 @@ function ToDoList() {
 
   // Add a task to the database
   async function addTask() {
-    if (newTask.trim() === "") return;
+  if (newTask.trim() === "") return;
 
-    try {
-      await axios.post(`${API_URL}/tasks`, {
-        title: newTask.trim(),
-      });
+  try {
+    await api.post("/tasks", {
+      title: newTask.trim(),
+    });
 
-      setNewTask("");
-      fetchTasks(); // Reload tasks
-    } catch (error) {
-      console.error("Error adding task:", error);
-    }
+    setNewTask("");
+    fetchTasks();
+  } catch (error) {
+    console.error("Error adding tasks:", error);
   }
+}
 
   // Delete a task from the database
   async function deleteTask(id) {
-    try {
-      await axios.delete(`${API_URL}/tasks/${id}`);
-      fetchTasks(); // Reload tasks
-    } catch (error) {
-      console.error("Error deleting task:", error);
-    }
+  try {
+    await api.delete(`/tasks/${id}`);
+    fetchTasks();
+  } catch (error) {
+    console.error("Error deleting task:", error);
   }
+}
 
   // Move task up (Frontend only)
   function moveTaskUp(index) {
