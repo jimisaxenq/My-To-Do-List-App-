@@ -36,3 +36,6 @@ class UserOut(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+    
+class TaskReorder(BaseModel):
+    task_ids: list[int]

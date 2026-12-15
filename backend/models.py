@@ -31,3 +31,4 @@ class Task(Base):
         nullable=False,
         index=True
     )
+    position = Column(Integer, default=0, nullable=False)

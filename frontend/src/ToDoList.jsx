@@ -1,83 +1,133 @@
+
 import { useState, useEffect } from "react";
 import api from "./api";
 
 function ToDoList() {
-
-  // Store tasks from the database
   const [tasks, setTasks] = useState([]);
-
-  // Store the user's input
   const [newTask, setNewTask] = useState("");
 
-  // Runs once when the page loads
+  // Editing states
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editedTitle, setEditedTitle] = useState("");
+
   useEffect(() => {
     fetchTasks();
   }, []);
 
-  // Get all tasks from FastAPI
+  // Get tasks from the database
   async function fetchTasks() {
-  try {
-    const response = await api.get("/tasks");
-    setTasks(response.data);
-  } catch (error) {
-    console.error("Error fetching tasks:", error);
-  }
-}
-  // Handle input changes
-  function handleInputChange(event) {
-    setNewTask(event.target.value);
+    try {
+      const response = await api.get("/tasks");
+      setTasks(response.data);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+    }
   }
 
-  // Add a task to the database
+  // Add a task
   async function addTask() {
-  if (newTask.trim() === "") return;
+    if (newTask.trim() === "") return;
 
-  try {
-    await api.post("/tasks", {
-      title: newTask.trim(),
-    });
+    try {
+      await api.post("/tasks", {
+        title: newTask.trim(),
+      });
 
-    setNewTask("");
-    fetchTasks();
-  } catch (error) {
-    console.error("Error adding tasks:", error);
+      setNewTask("");
+      await fetchTasks();
+    } catch (error) {
+      console.error("Error adding task:", error);
+    }
   }
-}
 
-  // Delete a task from the database
+  // Delete a task
   async function deleteTask(id) {
-  try {
-    await api.delete(`/tasks/${id}`);
-    fetchTasks();
-  } catch (error) {
-    console.error("Error deleting task:", error);
-  }
-}
-
-  // Move task up (Frontend only)
-  function moveTaskUp(index) {
-    if (index > 0) {
-      const updatedTasks = [...tasks];
-
-      const temp = updatedTasks[index - 1];
-      updatedTasks[index - 1] = updatedTasks[index];
-      updatedTasks[index] = temp;
-
-      setTasks(updatedTasks);
+    try {
+      await api.delete(`/tasks/${id}`);
+      await fetchTasks();
+    } catch (error) {
+      console.error("Error deleting task:", error);
     }
   }
 
-  // Move task down (Frontend only)
+  // Save the new task order in PostgreSQL
+  async function saveTaskOrder(updatedTasks) {
+    try {
+      await api.put("/tasks/reorder", {
+        task_ids: updatedTasks.map((task) => task.id),
+      });
+
+      setTasks(updatedTasks);
+    } catch (error) {
+      console.error("Error saving task order:", error);
+      alert("Could not save the new task order.");
+      await fetchTasks();
+    }
+  }
+
+  // Move task up
+  async function moveTaskUp(index) {
+    if (index <= 0) return;
+
+    const updatedTasks = [...tasks];
+
+    [updatedTasks[index - 1], updatedTasks[index]] =
+      [updatedTasks[index], updatedTasks[index - 1]];
+
+    await saveTaskOrder(updatedTasks);
+  }
+
+  // Move task down
   async function moveTaskDown(index) {
-    if (index < tasks.length - 1) {
-      const updatedTasks = [...tasks];
+    if (index >= tasks.length - 1) return;
 
-      const temp = updatedTasks[index + 1];
-      updatedTasks[index + 1] = updatedTasks[index];
-      updatedTasks[index] = temp;
+    const updatedTasks = [...tasks];
 
-      setTasks(updatedTasks);
+    [updatedTasks[index + 1], updatedTasks[index]] =
+      [updatedTasks[index], updatedTasks[index + 1]];
+
+    await saveTaskOrder(updatedTasks);
+  }
+
+  // Start editing a task
+  function startEditing(task) {
+    setEditingTaskId(task.id);
+    setEditedTitle(task.title);
+  }
+
+  // Save edited title in PostgreSQL
+  async function saveEdit(task) {
+    const title = editedTitle.trim();
+
+    if (title === "") {
+      alert("Task title cannot be empty.");
+      return;
     }
+
+    try {
+      const response = await api.put(`/tasks/${task.id}`, {
+        title: title,
+        completed: task.completed,
+      });
+
+      setTasks((previousTasks) =>
+        previousTasks.map((item) =>
+          item.id === task.id ? response.data : item
+        )
+      );
+
+      setEditingTaskId(null);
+      setEditedTitle("");
+    } catch (error) {
+      console.error("Error updating task:", error);
+      alert("Could not update the task.");
+    }
+  }
+
+  // Cancel editing
+  function cancelEdit() {
+    setEditingTaskId(null);
+    setEditedTitle("");
   }
 
   return (
@@ -89,13 +139,10 @@ function ToDoList() {
           type="text"
           placeholder="Enter a task..."
           value={newTask}
-          onChange={handleInputChange}
+          onChange={(event) => setNewTask(event.target.value)}
         />
 
-        <button
-          className="add-button"
-          onClick={addTask}
-        >
+        <button className="add-button" onClick={addTask}>
           Add
         </button>
       </div>
@@ -103,28 +150,56 @@ function ToDoList() {
       <ol>
         {tasks.map((task, index) => (
           <li key={task.id}>
-            <span className="text">{task.title}</span>
+            {editingTaskId === task.id ? (
+              <>
+                <input
+                  type="text"
+                  value={editedTitle}
+                  onChange={(event) =>
+                    setEditedTitle(event.target.value)
+                  }
+                />
 
-            <button
-              className="delete-button"
-              onClick={() => deleteTask(task.id)}
-            >
-              Delete
-            </button>
+                <button onClick={() => saveEdit(task)}>
+                  Save
+                </button>
 
-            <button
-              className="move-button"
-              onClick={() => moveTaskUp(index)}
-            >
-              ⬆️
-            </button>
+                <button onClick={cancelEdit}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="text">{task.title}</span>
 
-            <button
-              className="move-down-button"
-              onClick={() => moveTaskDown(index)}
-            >
-              ⬇️
-            </button>
+                <button onClick={() => startEditing(task)}>
+                  Edit
+                </button>
+
+                <button
+                  className="delete-button"
+                  onClick={() => deleteTask(task.id)}
+                >
+                  Delete
+                </button>
+
+                <button
+                  className="move-button"
+                  onClick={() => moveTaskUp(index)}
+                  disabled={index === 0}
+                >
+                  ⬆️
+                </button>
+
+                <button
+                  className="move-down-button"
+                  onClick={() => moveTaskDown(index)}
+                  disabled={index === tasks.length - 1}
+                >
+                  ⬇️
+                </button>
+              </>
+            )}
           </li>
         ))}
       </ol>

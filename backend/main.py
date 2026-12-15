@@ -92,6 +92,40 @@ def get_tasks(
 ):
     return crud.get_tasks(db, current_user.id)
 
+@app.put("/tasks/reorder")
+def reorder_tasks(
+    data: schemas.TaskReorder,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    task_ids = data.task_ids
+
+    if len(task_ids) != len(set(task_ids)):
+        raise HTTPException(
+            status_code=400,
+            detail="Duplicate task IDs are not allowed"
+        )
+
+    tasks = db.query(models.Task).filter(
+        models.Task.user_id == current_user.id
+    ).all()
+
+    existing_ids = {task.id for task in tasks}
+
+    if set(task_ids) != existing_ids:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid task IDs"
+        )
+
+    task_lookup = {task.id: task for task in tasks}
+
+    for position, task_id in enumerate(task_ids):
+        task_lookup[task_id].position = position
+
+    db.commit()
+
+    return {"message": "Task order saved successfully"}
 
 @app.post("/tasks", response_model=schemas.Task)
 def create_task(
