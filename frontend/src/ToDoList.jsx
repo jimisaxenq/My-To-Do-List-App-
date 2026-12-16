@@ -124,6 +124,26 @@ function ToDoList() {
     }
   }
 
+  // Mark a task as complete or undo completion
+async function toggleTask(task) {
+  try {
+    const response = await api.put(`/tasks/${task.id}`, {
+      title: task.title,
+      completed: !task.completed,
+    });
+
+    setTasks((previousTasks) =>
+      previousTasks.map((item) =>
+        item.id === task.id ? response.data : item
+      )
+    );
+  } catch (error) {
+    console.error("Error updating task completion:", error);
+    alert("Could not update task completion.");
+  }
+}
+  
+
   // Cancel editing
   function cancelEdit() {
     setEditingTaskId(null);
@@ -170,7 +190,15 @@ function ToDoList() {
               </>
             ) : (
               <>
-                <span className="text">{task.title}</span>
+<input
+  type="checkbox"
+  checked={Boolean(task.completed)}
+  onChange={() => toggleTask(task)}
+/>
+
+<span className={task.completed ? "text completed" : "text"}>
+  {task.title}
+</span>
 
                 <button onClick={() => startEditing(task)}>
                   Edit

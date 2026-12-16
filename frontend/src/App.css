@@ -61,3 +61,8 @@
 .auth-form form button:hover {
   background-color: #154f27
 }
+
+.text.completed {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
